@@ -19,7 +19,7 @@ import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader, Dataset
 
-from reversion.data import load_mavedb_indels, stratified_split
+from reversion.data import stratified_split
 from reversion.model import ModelConfig, ReversionModel
 
 logger = logging.getLogger(__name__)
@@ -126,7 +126,28 @@ def train(
             loss.backward()
             opt.step()
             total += loss.item() * len(batch["label"])
-        logger.info("epoch %d train_loss=%.4f", epoch, total / len(train_ds))
+
+        # Validation pass: same loss on held-out val split. The classifier
+        # head is small, so overfit shows up within a handful of epochs —
+        # the val curve tells us when to stop.
+        model.eval()
+        val_total = 0.0
+        with torch.no_grad():
+            for batch in val_dl:
+                out = model(
+                    wt_ids=batch["wt_ids"].to(device),
+                    wt_mask=batch["wt_mask"].to(device),
+                    mt_ids=batch["mt_ids"].to(device),
+                    mt_mask=batch["mt_mask"].to(device),
+                )
+                val_loss = loss_fn(out["functional_logit"], batch["label"].to(device))
+                val_total += val_loss.item() * len(batch["label"])
+        logger.info(
+            "epoch %d train_loss=%.4f val_loss=%.4f",
+            epoch,
+            total / len(train_ds),
+            val_total / len(val_ds),
+        )
 
     output_dir.mkdir(parents=True, exist_ok=True)
     torch.save(

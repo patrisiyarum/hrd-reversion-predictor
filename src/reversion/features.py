@@ -21,8 +21,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 if TYPE_CHECKING:  # pragma: no cover — imports are heavy and lazily loaded
-    import torch
-    from transformers import AutoModel, AutoTokenizer
+    pass
 
 WINDOW_RESIDUES = 50
 DEFAULT_ESM_MODEL = "facebook/esm2_t33_650M_UR50D"
