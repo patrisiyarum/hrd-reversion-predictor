@@ -1,0 +1,19 @@
+data_dir: data
+model_dir: models/reversion_v0
+
+# Override via CLI: --config backbone=facebook/esm2_t12_35M_UR50D for a smaller debug run.
+backbone: facebook/esm2_t33_650M_UR50D
+epochs: 10
+batch_size: 32
+learning_rate: 1.0e-4
+
+# MaveDB scoresets to pull. Keys become output filenames. URNs are resolved by
+# scripts/download_mavedb.py against the public MaveDB API.
+scoresets:
+  BRCA1_RING: "urn:mavedb:00000097-a-1"
+  BRCA1_BRCT: "urn:mavedb:00000097-b-1"
+  BRCA2_DBD:  "urn:mavedb:00000098-a-1"
+
+# Optional: external reversion events from Silverman 2025 supplementary
+# (drop Table_S2.csv into external_data_dir to activate the eval_external rule).
+external_data_dir: external_data

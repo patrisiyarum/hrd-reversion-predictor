@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install uv
+        run: pipx install uv
+      # Skip the heavy transformers/torch install on CI; the feature + data
+      # tests don't need them. If the CI box ever gets GPU runners, bump this
+      # to `uv sync --extra dev --extra cuda`.
+      - name: Install without heavy ML deps
+        run: |
+          uv venv
+          source .venv/bin/activate
+          pip install numpy pandas pyarrow scikit-learn pytest ruff mypy pandas-stubs types-PyYAML
+          pip install -e .
+      - name: Ruff lint
+        run: |
+          source .venv/bin/activate
+          ruff check src tests
+      - name: Pytest (smoke tests, no ESM-2)
+        run: |
+          source .venv/bin/activate
+          pytest -q -k "not esm2"

@@ -1,0 +1,64 @@
+"""Reversion-predictor end-to-end pipeline.
+
+Run with:
+    snakemake --cores 1 --configfile pipelines/config.yaml
+
+Stages:
+    download_mavedb  →  extract_features  →  train  →  eval_internal
+                                                    →  eval_external (optional)
+"""
+
+from pathlib import Path
+
+configfile: "pipelines/config.yaml"
+
+DATA_DIR = Path(config.get("data_dir", "data"))
+MODEL_DIR = Path(config.get("model_dir", "models/reversion_v0"))
+
+
+rule all:
+    input:
+        MODEL_DIR / "reversion.pt",
+        DATA_DIR / "eval_internal.csv",
+
+
+rule download_mavedb:
+    output:
+        scoresets = DATA_DIR / "mavedb_indels.parquet",
+    script:
+        "scripts/download_mavedb.py"
+
+
+rule train:
+    input:
+        data = DATA_DIR / "mavedb_indels.parquet",
+    output:
+        ckpt = MODEL_DIR / "reversion.pt",
+    params:
+        backbone = config.get("backbone", "facebook/esm2_t33_650M_UR50D"),
+        epochs = config.get("epochs", 10),
+        batch_size = config.get("batch_size", 32),
+    shell:
+        """
+        python -m reversion.train \
+            --data {input.data} \
+            --backbone {params.backbone} \
+            --output {MODEL_DIR} \
+            --epochs {params.epochs} \
+            --batch-size {params.batch_size}
+        """
+
+
+rule eval_internal:
+    input:
+        ckpt = MODEL_DIR / "reversion.pt",
+        test = DATA_DIR / "mavedb_test.parquet",
+    output:
+        csv = DATA_DIR / "eval_internal.csv",
+    shell:
+        """
+        python -m reversion.infer eval \
+            --model {MODEL_DIR} \
+            --test {input.test} \
+            --out {output.csv}
+        """
